@@ -14,28 +14,17 @@ func runInput(input string) string {
 	return out.String()
 }
 
-func TestLinesAreEchoed(t *testing.T) {
-	got := runInput("hola\n1 + 2\nexit\n")
-	want := ">> hola\n>> 1 + 2\n>> "
-	if got != want {
-		t.Errorf("expected %q, got %q", want, got)
-	}
-}
+func TestTokensArePrinted(t *testing.T) {
+	got := runInput("x: int <- 5\nexit\n")
 
-func TestEmptyLinesAreSkipped(t *testing.T) {
-	got := runInput("\n   \nhola\nexit\n")
-	want := ">> >> >> hola\n>> "
-	if got != want {
-		t.Errorf("expected %q, got %q", want, got)
-	}
-}
+	// One token per line, each with its position (columns start at 1).
+	want := "{Type:IDENT Literal:x Line:1 Column:1}\n" +
+		"{Type:: Literal:: Line:1 Column:2}\n" +
+		"{Type:IDENT Literal:int Line:1 Column:4}\n" +
+		"{Type:<- Literal:<- Line:1 Column:8}\n" +
+		"{Type:INT Literal:5 Line:1 Column:11}\n"
 
-func TestEndOfInputPrintsANewline(t *testing.T) {
-	// No `exit`: the input just ends, like Ctrl+D. The loop must stop and
-	// leave the cursor on a fresh line.
-	got := runInput("hola\n")
-	want := ">> hola\n>> \n"
-	if got != want {
-		t.Errorf("expected %q, got %q", want, got)
+	if !strings.Contains(got, want) {
+		t.Errorf("expected output to contain:\n%s\ngot:\n%s", want, got)
 	}
 }

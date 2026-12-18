@@ -12,13 +12,17 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"dscript/lexer"
+	"dscript/token"
 )
 
 // prompt is the text shown before every line the user types.
 const prompt = ">> "
 
 // Start reads lines from in until EOF or the "exit" command.
-// For now each line is only echoed back; evaluation comes in later steps.
+// For now each line is only split into tokens and every token is printed;
+// parsing and evaluation come in later steps.
 //
 // It takes an io.Reader and an io.Writer instead of using os.Stdin/os.Stdout
 // directly. That way main passes the real terminal, and tests can pass
@@ -73,8 +77,12 @@ func Start(in io.Reader, out io.Writer) {
 			return
 		}
 
-		// "Eval" and "Print" steps. For now it only echoes the line;
-		// later this becomes lexer -> parser -> evaluator.
-		fmt.Fprintln(out, line)
+		// "Eval" and "Print" steps. For now we run the lexer and print every
+		// token, with its position; later this becomes lexer -> parser ->
+		// evaluator.
+		l := lexer.New(line)
+		for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
+			fmt.Fprintf(out, "%+v\n", tok)
+		}
 	}
 }
