@@ -14,17 +14,18 @@ func runInput(input string) string {
 	return out.String()
 }
 
-func TestTokensArePrinted(t *testing.T) {
-	got := runInput("x: int <- 5\nexit\n")
-
-	// One token per line, each with its position (columns start at 1).
-	want := "{Type:IDENT Literal:x Line:1 Column:1}\n" +
-		"{Type:: Literal:: Line:1 Column:2}\n" +
-		"{Type:IDENT Literal:int Line:1 Column:4}\n" +
-		"{Type:<- Literal:<- Line:1 Column:8}\n" +
-		"{Type:INT Literal:5 Line:1 Column:11}\n"
-
+func TestValidInputPrintsTree(t *testing.T) {
+	got := runInput("x: int <- 1 + 2 * 3\nexit\n")
+	want := "x: int <- (1 + (2 * 3))\n"
 	if !strings.Contains(got, want) {
-		t.Errorf("expected output to contain:\n%s\ngot:\n%s", want, got)
+		t.Errorf("expected output to contain %q, got %q", want, got)
+	}
+}
+
+func TestParserErrorsArePrinted(t *testing.T) {
+	got := runInput("(1 + 2\nexit\n")
+	want := "\tparser error: expected next token to be ), got EOF instead\n"
+	if !strings.Contains(got, want) {
+		t.Errorf("expected output to contain %q, got %q", want, got)
 	}
 }

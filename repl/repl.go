@@ -14,15 +14,15 @@ import (
 	"strings"
 
 	"dscript/lexer"
-	"dscript/token"
+	"dscript/parser"
 )
 
 // prompt is the text shown before every line the user types.
 const prompt = ">> "
 
 // Start reads lines from in until EOF or the "exit" command.
-// For now each line is only split into tokens and every token is printed;
-// parsing and evaluation come in later steps.
+// For now each line is parsed and the tree is printed; evaluation comes in
+// later steps.
 //
 // It takes an io.Reader and an io.Writer instead of using os.Stdin/os.Stdout
 // directly. That way main passes the real terminal, and tests can pass
@@ -77,12 +77,23 @@ func Start(in io.Reader, out io.Writer) {
 			return
 		}
 
-		// "Eval" and "Print" steps. For now we run the lexer and print every
-		// token, with its position; later this becomes lexer -> parser ->
-		// evaluator.
-		l := lexer.New(line)
-		for tok := l.NextToken(); tok.Type != token.EOF; tok = l.NextToken() {
-			fmt.Fprintf(out, "%+v\n", tok)
+		// "Eval" and "Print" steps. For now we parse the line and print the
+		// tree; later the evaluator runs it. If parsing failed, we show the
+		// errors and skip the printing.
+		p := parser.New(lexer.New(line))
+		program := p.ParseProgram()
+		if len(p.Errors()) != 0 {
+			printParserErrors(out, p.Errors())
+			continue
 		}
+		fmt.Fprintln(out, program.String())
+	}
+}
+
+// printParserErrors shows each parser error on its own line, indented so
+// it stands out from the normal output.
+func printParserErrors(out io.Writer, errors []string) {
+	for _, msg := range errors {
+		fmt.Fprintf(out, "\tparser error: %s\n", msg)
 	}
 }
