@@ -49,12 +49,17 @@ const (
 	COLON  Type = ":" // between a name and its type: x: int
 	LPAREN Type = "("
 	RPAREN Type = ")"
+
+	// Keywords. They cannot be used as variable names.
+	MUT Type = "mut" // makes a variable reassignable: y: mut int <- 3
 )
 
 // keywords maps reserved words to their token type. Anything else that looks
 // like a word is a normal identifier (a variable name or a type name like
-// `int`). There are no keywords yet; `if`, `while`, `fn`... will go here.
-var keywords = map[string]Type{}
+// `int`).
+var keywords = map[string]Type{
+	"mut": MUT,
+}
 
 // LookupIdent decides if a word is a keyword or a plain identifier.
 func LookupIdent(word string) Type {

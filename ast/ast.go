@@ -70,10 +70,11 @@ func (p *Program) String() string {
 // DeclarationStatement is `<name>: <type> <- <value>`, for example
 // `x: int <- 5`. It creates a variable with a type and gives it a value.
 type DeclarationStatement struct {
-	Token token.Token // the name token; the statement starts with it
-	Name  *Identifier // the variable name
-	Type  *Identifier // the declared type, for example `int`
-	Value Expression  // the expression assigned to it
+	Token   token.Token // the name token; the statement starts with it
+	Name    *Identifier // the variable name
+	Mutable bool        // true when the declaration has `mut`
+	Type    *Identifier // the declared type, for example `int`
+	Value   Expression  // the expression assigned to it
 }
 
 func (ds *DeclarationStatement) statementNode()       {}
@@ -84,11 +85,36 @@ func (ds *DeclarationStatement) String() string {
 	var out bytes.Buffer
 	out.WriteString(ds.Name.String())
 	out.WriteString(": ")
+	if ds.Mutable {
+		out.WriteString("mut ")
+	}
 	out.WriteString(ds.Type.String())
 	out.WriteString(" <- ")
 	// Value can be nil if the parser hit an error. Guard it so String never panics.
 	if ds.Value != nil {
 		out.WriteString(ds.Value.String())
+	}
+	return out.String()
+}
+
+// AssignStatement changes the value of a variable that was declared with
+// `mut`: `x <- 6`. The evaluator checks that the variable is mutable.
+type AssignStatement struct {
+	Token token.Token // the name token; the statement starts with it
+	Name  *Identifier
+	Value Expression
+}
+
+func (as *AssignStatement) statementNode()       {}
+func (as *AssignStatement) TokenLiteral() string { return as.Token.Literal }
+
+// String prints the statement, for example `x <- (2 + 3)`.
+func (as *AssignStatement) String() string {
+	var out bytes.Buffer
+	out.WriteString(as.Name.String())
+	out.WriteString(" <- ")
+	if as.Value != nil {
+		out.WriteString(as.Value.String())
 	}
 	return out.String()
 }
