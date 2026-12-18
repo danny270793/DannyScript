@@ -69,6 +69,11 @@ func TestEvalErrors(t *testing.T) {
 		{"x: float <- 1", "unknown type 'float'", 1, 4, 5},
 		{"x: int <- 1 / 0", "division by zero", 1, 13, 1},
 		{"x: mut int <- 1\nx <- 2 / 0", "division by zero", 2, 8, 1},
+		// Overflow is an error at the operator, never a silently wrapped value.
+		{"9223372036854775807 + 1", "integer overflow", 1, 21, 1},
+		{"0 - 9223372036854775807 - 2", "integer overflow", 1, 25, 1},
+		{"4611686018427387904 * 2", "integer overflow", 1, 21, 1},
+		{"m: int <- 0 - 9223372036854775807 - 1\nm / (0 - 1)", "integer overflow", 2, 3, 1},
 	}
 
 	for _, tt := range tests {
@@ -115,5 +120,30 @@ func TestEnvironmentSurvivesLines(t *testing.T) {
 	}
 	if got == nil || got.Inspect() != "42" {
 		t.Errorf("expected x to be 42 on the next line, got %v", got)
+	}
+}
+
+// TestEvalLimitsStillWork checks the values right at the edges of int64: the
+// largest and smallest results that DO fit must not be rejected.
+func TestEvalLimitsStillWork(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected string
+	}{
+		{"9223372036854775807 - 1", "9223372036854775806"},
+		{"9223372036854775807 + 0", "9223372036854775807"},
+		{"0 - 9223372036854775807 - 1", "-9223372036854775808"},
+		{"4611686018427387903 * 2", "9223372036854775806"},
+		{"9223372036854775807 / 9223372036854775807", "1"},
+	}
+	for _, tt := range tests {
+		got, err := evalInput(t, tt.input)
+		if err != nil {
+			t.Errorf("for %q: unexpected error: %v", tt.input, err)
+			continue
+		}
+		if got.Inspect() != tt.expected {
+			t.Errorf("for %q: expected %s, got %s", tt.input, tt.expected, got.Inspect())
+		}
 	}
 }
