@@ -2,7 +2,7 @@
 //
 // REPL = Read, Eval, Print, Loop:
 //  1. Read:  take a line typed by the user.
-//  2. Eval:  run it (not implemented yet, for now we skip this step).
+//  2. Eval:  parse it and run it with the evaluator.
 //  3. Print: show the result.
 //  4. Loop:  go back to step 1 until the user quits.
 package repl
@@ -17,6 +17,7 @@ import (
 	"github.com/peterh/liner"
 
 	"dscript/diag"
+	"dscript/evaluator"
 	"dscript/lexer"
 	"dscript/parser"
 )
@@ -59,6 +60,10 @@ func StartInteractive(out io.Writer) {
 // run is the loop itself. It does not know where the lines come from: that
 // is the lineReader's job.
 func run(r lineReader, out io.Writer) {
+	// The environment lives as long as the session, so a variable declared on
+	// one line can be used on the next one.
+	env := evaluator.NewEnvironment()
+
 	// Infinite loop: the only ways out are the `return`s below.
 	for {
 		// Text is the line just read, without the "\n".
@@ -108,16 +113,31 @@ func run(r lineReader, out io.Writer) {
 		// saved too: the most common reason to press up is to fix a typo.
 		r.AddHistory(source)
 
-		// "Eval" and "Print" steps. For now we parse the line and print the
-		// tree; later the evaluator runs it. If parsing failed, we show the
-		// errors and skip the printing.
+		// Read (the parser), Eval and Print. A syntax error or a runtime
+		// error is shown with the same format; the program is not run if
+		// the parser failed.
 		p := parser.New(lexer.New(source))
 		program := p.ParseProgram()
 		if len(p.Errors()) != 0 {
 			printErrors(out, source, p.Errors())
 			continue
 		}
-		fmt.Fprintln(out, program.String())
+
+		result, err := evaluator.Eval(program, env)
+		if err != nil {
+			var runtimeErr diag.Error
+			if errors.As(err, &runtimeErr) {
+				printErrors(out, source, []diag.Error{runtimeErr})
+			} else {
+				fmt.Fprintf(out, "error: %v\n", err)
+			}
+			continue
+		}
+
+		// Declarations and assignments have no value, so nothing is printed.
+		if result != nil {
+			fmt.Fprintln(out, result.Inspect())
+		}
 	}
 }
 

@@ -64,9 +64,22 @@ func TestHistory(t *testing.T) {
 	}
 }
 
-func TestValidInputPrintsTree(t *testing.T) {
-	got := runInput("x: int <- 1 + 2 * 3\nexit\n")
-	want := "x: int <- (1 + (2 * 3))\n"
+// TestVariablesPersistBetweenLines checks that the REPL keeps one environment
+// for the whole session, and prints only values, not declarations.
+func TestVariablesPersistBetweenLines(t *testing.T) {
+	// The two declarations/assignments print nothing; only `x` prints 14.
+	// The last prompt has no newline because `exit` quits without one.
+	got := runInput("x: mut int <- 1 + 2 * 3\nx <- x * 2\nx\nexit\n")
+	want := ">> >> >> 14\n>> "
+	if got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
+func TestRuntimeErrorIsShownLikeRust(t *testing.T) {
+	got := runInput("x: int <- 3\nx <- 6\nexit\n")
+	want := "error: cannot assign to 'x', it was declared without 'mut'\n" +
+		" --> stdin:1:1\n"
 	if !strings.Contains(got, want) {
 		t.Errorf("expected output to contain %q, got %q", want, got)
 	}
