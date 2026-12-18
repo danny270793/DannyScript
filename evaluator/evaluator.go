@@ -142,16 +142,32 @@ func evalInfix(node *ast.InfixExpression, env *Environment) (object.Object, erro
 
 	switch node.Operator {
 	case "+":
-		return &object.Integer{Value: l.Value + r.Value}, nil
+		v, ok := addInt(l.Value, r.Value)
+		if !ok {
+			return nil, errorAt(node.Token, "integer overflow")
+		}
+		return &object.Integer{Value: v}, nil
 	case "-":
-		return &object.Integer{Value: l.Value - r.Value}, nil
+		v, ok := subInt(l.Value, r.Value)
+		if !ok {
+			return nil, errorAt(node.Token, "integer overflow")
+		}
+		return &object.Integer{Value: v}, nil
 	case "*":
-		return &object.Integer{Value: l.Value * r.Value}, nil
+		v, ok := mulInt(l.Value, r.Value)
+		if !ok {
+			return nil, errorAt(node.Token, "integer overflow")
+		}
+		return &object.Integer{Value: v}, nil
 	case "/":
 		if r.Value == 0 {
 			return nil, errorAt(node.Token, "division by zero")
 		}
-		return &object.Integer{Value: l.Value / r.Value}, nil
+		v, ok := divInt(l.Value, r.Value)
+		if !ok {
+			return nil, errorAt(node.Token, "integer overflow")
+		}
+		return &object.Integer{Value: v}, nil
 	}
 
 	return nil, errorAt(node.Token, "unknown operator '%s'", node.Operator)
