@@ -2,6 +2,8 @@ package repl
 
 import (
 	"bytes"
+	"io"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -12,6 +14,54 @@ func runInput(input string) string {
 	var out bytes.Buffer
 	Start(strings.NewReader(input), &out)
 	return out.String()
+}
+
+// fakeReader plays the part of a terminal: it gives the loop a fixed list of
+// results one by one and records which lines the loop saved in the history.
+type fakeReader struct {
+	inputs  []readResult
+	history []string
+}
+
+type readResult struct {
+	line string
+	err  error
+}
+
+func (f *fakeReader) ReadLine(string) (string, error) {
+	if len(f.inputs) == 0 {
+		return "", io.EOF
+	}
+	next := f.inputs[0]
+	f.inputs = f.inputs[1:]
+	return next.line, next.err
+}
+
+func (f *fakeReader) AddHistory(line string) {
+	f.history = append(f.history, line)
+}
+
+// TestHistory checks WHAT gets saved for the up arrow. (The arrows themselves
+// belong to the liner library and need a real terminal.)
+func TestHistory(t *testing.T) {
+	r := &fakeReader{inputs: []readResult{
+		{"x: int <- 1", nil},
+		{"", nil},            // empty line: not saved
+		{"   ", nil},         // only spaces: not saved
+		{"", errInterrupted}, // Ctrl+C: not saved, and the loop keeps going
+		{"danny vaca", nil},  // a line with an error IS saved, to fix it later
+		{"  1 + 2", nil},     // saved exactly as typed
+		{"exit", nil},        // not saved
+		{"never read", nil},  // exit stops the loop before this one
+	}}
+
+	var out bytes.Buffer
+	run(r, &out)
+
+	want := []string{"x: int <- 1", "danny vaca", "  1 + 2"}
+	if !slices.Equal(r.history, want) {
+		t.Errorf("history: expected %q, got %q", want, r.history)
+	}
 }
 
 func TestValidInputPrintsTree(t *testing.T) {
