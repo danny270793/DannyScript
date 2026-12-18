@@ -8,11 +8,13 @@
 package repl
 
 import (
-	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/peterh/liner"
 
 	"dscript/diag"
 	"dscript/lexer"
@@ -26,49 +28,63 @@ const prompt = ">> "
 // run files, the real file name goes here instead.
 const fileName = "stdin"
 
-// Start reads lines from in until EOF or the "exit" command.
-// For now each line is parsed and the tree is printed; evaluation comes in
-// later steps.
+// Start runs the REPL reading plain lines from `in`, with no line editing and
+// no history. Use it for pipes and tests; for a real terminal use
+// StartInteractive.
 //
 // It takes an io.Reader and an io.Writer instead of using os.Stdin/os.Stdout
-// directly. That way main passes the real terminal, and tests can pass
-// in-memory buffers (strings.NewReader / bytes.Buffer) without a terminal.
+// directly. That way tests can pass in-memory buffers (strings.NewReader /
+// bytes.Buffer) without a terminal.
 func Start(in io.Reader, out io.Writer) {
-	// bufio.Scanner reads the input in chunks and hands it back one line
-	// at a time. By default "a token" is one line, with the trailing
-	// newline removed.
-	scanner := bufio.NewScanner(in)
+	run(newScannerReader(in, out), out)
+}
 
-	// Infinite loop: the only ways out are the two `return`s below.
+// StartInteractive runs the REPL on a real terminal. The up arrow brings back
+// the previous lines, the down arrow goes forward again, and the left and
+// right arrows let you edit the line. The history lives only while the REPL
+// is running.
+func StartInteractive(out io.Writer) {
+	state := liner.NewLiner()
+	// Close puts the terminal back in its normal mode. If we forgot it, the
+	// user's shell would be left without echo after leaving the REPL.
+	defer state.Close()
+
+	// With this, Ctrl+C returns ErrPromptAborted instead of killing the
+	// program, so we can just cancel the current line.
+	state.SetCtrlCAborts(true)
+
+	run(&linerReader{state: state}, out)
+}
+
+// run is the loop itself. It does not know where the lines come from: that
+// is the lineReader's job.
+func run(r lineReader, out io.Writer) {
+	// Infinite loop: the only ways out are the `return`s below.
 	for {
-		// Print the prompt. We use Fprint (no newline) so the cursor stays
-		// on the same line and the user types right after ">> ".
-		fmt.Fprint(out, prompt)
+		// Text is the line just read, without the "\n".
+		// We keep it as `source` exactly as typed, because error columns
+		// count from the first character the user wrote (spaces included).
+		source, err := r.ReadLine(prompt)
 
-		// scanner.Scan() tries to read the next line. It BLOCKS here
-		// until the user presses Enter.
-		//   - returns true:  a line was read, get it with scanner.Text().
-		//   - returns false: there is nothing more to read. That happens when
-		//     the input ended (EOF) or when there was a read error.
-		//
-		// EOF in a terminal is Ctrl+D (Ctrl+Z then Enter on Windows). With
-		// piped input (`echo hi | dscript`) it happens when the data runs out.
-		if !scanner.Scan() {
+		// Ctrl+C: forget the line being typed and show a new prompt.
+		if errors.Is(err, errInterrupted) {
+			continue
+		}
+
+		// Any other error means there is nothing more to read. The usual one
+		// is io.EOF, which in a terminal is Ctrl+D (Ctrl+Z then Enter on
+		// Windows) and with piped input happens when the data runs out.
+		if err != nil {
 			// The prompt ">> " was printed WITHOUT a newline. If we returned
 			// now, the shell prompt would appear glued to it (">> $ ").
 			// Printing an empty line moves the cursor to the next line.
 			fmt.Fprintln(out)
 
-			// Leave Start, which ends the REPL. We return and not `continue`
-			// because after EOF every later Scan() would also return false,
-			// so looping again would spin forever.
+			// Leave run, which ends the REPL. We return and not `continue`
+			// because after EOF every later read would fail too, so looping
+			// again would spin forever.
 			return
 		}
-
-		// Text() is the line just read, without the "\n".
-		// We keep it as `source` exactly as typed, because error columns
-		// count from the first character the user wrote (spaces included).
-		source := scanner.Text()
 
 		// TrimSpace removes spaces and tabs at both ends, and the "\r" that
 		// Windows adds to line endings. We only use it to look at the line,
@@ -83,10 +99,14 @@ func Start(in io.Reader, out io.Writer) {
 
 		// Built-in command to quit. Unlike EOF there is no need to print an
 		// empty line: the user pressed Enter, so the cursor is already on a
-		// new line.
+		// new line. It is not saved in the history.
 		if line == "exit" {
 			return
 		}
+
+		// Save it so the up arrow can bring it back. Lines with errors are
+		// saved too: the most common reason to press up is to fix a typo.
+		r.AddHistory(source)
 
 		// "Eval" and "Print" steps. For now we parse the line and print the
 		// tree; later the evaluator runs it. If parsing failed, we show the
