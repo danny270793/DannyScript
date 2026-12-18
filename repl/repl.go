@@ -11,14 +11,20 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
+	"dscript/diag"
 	"dscript/lexer"
 	"dscript/parser"
 )
 
 // prompt is the text shown before every line the user types.
 const prompt = ">> "
+
+// fileName is what error messages call the source. Later, when Dscript can
+// run files, the real file name goes here instead.
+const fileName = "stdin"
 
 // Start reads lines from in until EOF or the "exit" command.
 // For now each line is parsed and the tree is printed; evaluation comes in
@@ -59,10 +65,15 @@ func Start(in io.Reader, out io.Writer) {
 			return
 		}
 
-		// Text() is the line just read, without the "\n". TrimSpace also
-		// removes spaces and tabs at both ends, and the "\r" that Windows
-		// adds to line endings.
-		line := strings.TrimSpace(scanner.Text())
+		// Text() is the line just read, without the "\n".
+		// We keep it as `source` exactly as typed, because error columns
+		// count from the first character the user wrote (spaces included).
+		source := scanner.Text()
+
+		// TrimSpace removes spaces and tabs at both ends, and the "\r" that
+		// Windows adds to line endings. We only use it to look at the line,
+		// never to parse it.
+		line := strings.TrimSpace(source)
 
 		// Empty line (the user only pressed Enter): nothing to do. `continue`
 		// jumps to the next iteration, which prints a new prompt.
@@ -80,20 +91,71 @@ func Start(in io.Reader, out io.Writer) {
 		// "Eval" and "Print" steps. For now we parse the line and print the
 		// tree; later the evaluator runs it. If parsing failed, we show the
 		// errors and skip the printing.
-		p := parser.New(lexer.New(line))
+		p := parser.New(lexer.New(source))
 		program := p.ParseProgram()
 		if len(p.Errors()) != 0 {
-			printParserErrors(out, p.Errors())
+			printErrors(out, source, p.Errors())
 			continue
 		}
 		fmt.Fprintln(out, program.String())
 	}
 }
 
-// printParserErrors shows each parser error on its own line, indented so
-// it stands out from the normal output.
-func printParserErrors(out io.Writer, errors []string) {
-	for _, msg := range errors {
-		fmt.Fprintf(out, "\tparser error: %s\n", msg)
+// printErrors shows every error in the style of the Rust compiler: a
+// header with the message, where it happened, and the source line with
+// marks under the bad token.
+//
+//	error: unexpected EOF, expected an expression
+//	 --> stdin:1:15
+//	  |
+//	1 | y: int <- (1 +
+//	  |               ^
+//
+// The source line is printed again (even though the user just typed it) so
+// the marks never depend on the width of the prompt, and so the same code
+// can be used later for files, where the line is not on the screen.
+func printErrors(out io.Writer, source string, errs []diag.Error) {
+	lines := strings.Split(source, "\n")
+
+	for _, e := range errs {
+		// The line the error is on. It can be missing, for example an EOF
+		// right after a final newline; then we show an empty line.
+		text := ""
+		if e.Line >= 1 && e.Line <= len(lines) {
+			text = lines[e.Line-1]
+		}
+
+		// Every line of the block is indented by the width of the line
+		// number, so the `|` signs form one straight column.
+		lineNumber := strconv.Itoa(e.Line)
+		pad := strings.Repeat(" ", len(lineNumber))
+
+		fmt.Fprintf(out, "error: %s\n", e.Msg)
+		fmt.Fprintf(out, "%s--> %s:%d:%d\n", pad, fileName, e.Line, e.Column)
+		fmt.Fprintf(out, "%s |\n", pad)
+		fmt.Fprintf(out, "%s | %s\n", lineNumber, text)
+		fmt.Fprintf(out, "%s | %s\n", pad, marks(text, e))
+		fmt.Fprintln(out) // a blank line separates one error from the next
 	}
+}
+
+// marks builds the line with the ^ under the bad token: spaces up to its
+// column, then one ^ per character of the token.
+func marks(text string, e diag.Error) string {
+	var b strings.Builder
+
+	// One space for every character before the bad token. A tab stays a tab,
+	// so the marks line up even if the user indented with tabs.
+	for i := 0; i < e.Column-1; i++ {
+		if i < len(text) && text[i] == '\t' {
+			b.WriteByte('\t')
+		} else {
+			b.WriteByte(' ')
+		}
+	}
+
+	// EOF has length 0, but we still want to see a mark, so we draw at least one.
+	b.WriteString(strings.Repeat("^", max(e.Length, 1)))
+
+	return b.String()
 }

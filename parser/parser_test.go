@@ -23,8 +23,8 @@ func checkParserErrors(t *testing.T, p *Parser) {
 		return
 	}
 	t.Errorf("parser has %d errors", len(errs))
-	for _, msg := range errs {
-		t.Errorf("parser error: %q", msg)
+	for _, e := range errs {
+		t.Errorf("parser error: %s", e.Error())
 	}
 	t.FailNow()
 }
@@ -104,19 +104,39 @@ func TestStatementEndings(t *testing.T) {
 	}
 }
 
-// TestParserErrors checks the FIRST error message of each broken input. The
-// parser does not recover yet, so one mistake can also produce more errors
-// after the first one.
+// TestParserErrors checks the message AND the exact place of each error.
+// Every input must produce exactly one error: after the first mistake the
+// parser skips the rest of the statement instead of reporting nonsense.
 func TestParserErrors(t *testing.T) {
 	tests := []struct {
-		input string
-		msg   string
+		input  string
+		msg    string
+		line   int
+		column int
+		length int
 	}{
-		{"x: <- 5", "expected next token to be IDENT, got <- instead"},
-		{"x: int 5", "expected next token to be <-, got INT instead"},
-		{"x: int <- ", "no prefix parse function for EOF found"},
-		{"(1 + 2", "expected next token to be ), got EOF instead"},
-		{")", "no prefix parse function for ) found"},
+		// Pieces of a declaration that are missing or wrong.
+		{"x: <- 5", "expected next token to be IDENT, got <- instead", 1, 4, 2},
+		{"x: int 5", "expected next token to be <-, got INT(5) instead", 1, 8, 1},
+		{"x: int = 5", "expected next token to be <-, got = instead", 1, 8, 1},
+		{"x: int <- ", "unexpected EOF, expected an expression", 1, 11, 0},
+		{"x: int <- ;", "illegal character ';'", 1, 11, 1},
+		{"x: int <- 1;", "illegal character ';'", 1, 12, 1},
+		{"x: int <- 1 y: int <- 2", "unexpected IDENT(y) after expression, expected a new line", 1, 13, 1},
+		// Errors on the second line must say line 2.
+		{"x: int <- 1\ny: <- 2", "expected next token to be IDENT, got <- instead", 2, 4, 2},
+
+		// Plain expressions.
+		{"(1 + 2", "expected next token to be ), got EOF instead", 1, 7, 0},
+		{")", "unexpected ), expected an expression", 1, 1, 1},
+		{"(4^2)", "expected next token to be ), got ILLEGAL(^) instead", 1, 3, 1},
+		{"1 + 2 ^ 3", "illegal character '^'", 1, 7, 1},
+		// Two expressions side by side used to be accepted silently.
+		{"danny vaca", "unexpected IDENT(vaca) after expression, expected a new line", 1, 7, 4},
+		{"34-3k/4*(4^2-3)-5", "unexpected IDENT(k) after expression, expected a new line", 1, 5, 1},
+		// An operator at the start of a line is not a continuation.
+		{"1\n+ 2", "unexpected +, expected an expression", 2, 1, 1},
+		{"1\n-2", "unexpected -, expected an expression", 2, 1, 1},
 	}
 
 	for _, tt := range tests {
@@ -124,12 +144,41 @@ func TestParserErrors(t *testing.T) {
 		p.ParseProgram()
 
 		errs := p.Errors()
-		if len(errs) == 0 {
-			t.Errorf("for %q: expected an error, got none", tt.input)
+		if len(errs) != 1 {
+			t.Errorf("for %q: expected exactly 1 error, got %d: %v", tt.input, len(errs), errs)
 			continue
 		}
-		if errs[0] != tt.msg {
-			t.Errorf("for %q: wrong first message\n  expected: %q\n       got: %q", tt.input, tt.msg, errs[0])
+
+		e := errs[0]
+		if e.Msg != tt.msg {
+			t.Errorf("for %q: wrong message\n  expected: %q\n       got: %q", tt.input, tt.msg, e.Msg)
+		}
+		if e.Line != tt.line || e.Column != tt.column || e.Length != tt.length {
+			t.Errorf("for %q: expected line %d, column %d, length %d; got line %d, column %d, length %d",
+				tt.input, tt.line, tt.column, tt.length, e.Line, e.Column, e.Length)
+		}
+	}
+}
+
+// TestErrorRecovery checks that a bad statement does not hide the good ones
+// that come after it.
+func TestErrorRecovery(t *testing.T) {
+	p := New(lexer.New("x: <- 5\ny: int <- 2\nz: int <- ;\ny * 3"))
+	program := p.ParseProgram()
+
+	// Two bad statements: `x: <- 5` and `z: int <- ;`. Each reports once.
+	if len(p.Errors()) != 2 {
+		t.Fatalf("expected 2 errors, got %d: %v", len(p.Errors()), p.Errors())
+	}
+
+	// The two good ones are still in the program.
+	want := []string{"y: int <- 2", "(y * 3)"}
+	if len(program.Statements) != len(want) {
+		t.Fatalf("expected %d statements, got %d: %q", len(want), len(program.Statements), program.String())
+	}
+	for i, s := range program.Statements {
+		if s.String() != want[i] {
+			t.Errorf("statement %d: expected %q, got %q", i, want[i], s.String())
 		}
 	}
 }
