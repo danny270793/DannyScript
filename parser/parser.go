@@ -177,13 +177,19 @@ func (p *Parser) synchronize() {
 func (p *Parser) parseStatement() ast.Statement {
 	switch p.curToken.Type {
 	case token.IDENT:
-		// A name followed by `:` is a declaration (`x: int <- 5`).
-		// Any other name starts an expression (`x + 1`). This is why the
-		// parser keeps a one-token look-ahead (peekToken).
-		if p.peekTokenIs(token.COLON) {
+		// The token AFTER the name decides what the statement is:
+		//   `x: int <- 5`  declaration (`:` comes next)
+		//   `x <- 6`       assignment  (`<-` comes next)
+		//   `x + 1`        expression  (anything else)
+		// This is why the parser keeps a one-token look-ahead (peekToken).
+		switch p.peekToken.Type {
+		case token.COLON:
 			return p.parseDeclarationStatement()
+		case token.ARROW:
+			return p.parseAssignStatement()
+		default:
+			return p.parseExpressionStatement()
 		}
-		return p.parseExpressionStatement()
 	default:
 		// Anything else is an expression, like `2 + 3`.
 		return p.parseExpressionStatement()
@@ -201,7 +207,14 @@ func (p *Parser) parseDeclarationStatement() ast.Statement {
 
 	p.nextToken() // move onto the `:`
 
-	// The type name must come right after `:`. expectPeek checks the next
+	// `mut` is optional and comes right after `:`. Without it the variable
+	// is a constant, which is the default.
+	if p.peekTokenIs(token.MUT) {
+		p.nextToken()
+		stmt.Mutable = true
+	}
+
+	// The type name must come right after `:` (or after `mut`). expectPeek checks the next
 	// token and moves onto it if it matches, or records an error if it
 	// does not. The parser accepts any name here (`int`, `foo`...); checking
 	// that the type really exists is the job of a later step.
@@ -217,6 +230,19 @@ func (p *Parser) parseDeclarationStatement() ast.Statement {
 	// After `<-` we move onto the first token of the value and parse the
 	// whole expression from the lowest precedence, so nothing is cut off.
 	p.nextToken()
+	stmt.Value = p.parseExpression(LOWEST)
+
+	return stmt
+}
+
+// parseAssignStatement parses `<name> <- <expression>`, for example `x <- 6`.
+// Whether the variable may be changed is checked later, by the evaluator.
+func (p *Parser) parseAssignStatement() ast.Statement {
+	stmt := &ast.AssignStatement{Token: p.curToken}
+	stmt.Name = &ast.Identifier{Token: p.curToken, Value: p.curToken.Literal}
+
+	p.nextToken() // move onto the `<-`
+	p.nextToken() // move onto the first token of the value
 	stmt.Value = p.parseExpression(LOWEST)
 
 	return stmt
