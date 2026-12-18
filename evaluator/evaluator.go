@@ -8,6 +8,7 @@ package evaluator
 
 import (
 	"fmt"
+	"math"
 
 	"dscript/ast"
 	"dscript/diag"
@@ -50,6 +51,9 @@ func Eval(node ast.Node, env *Environment) (object.Object, error) {
 
 	case *ast.InfixExpression:
 		return evalInfix(node, env)
+
+	case *ast.PrefixExpression:
+		return evalPrefix(node, env)
 
 	case *ast.DeclarationStatement:
 		return nil, evalDeclaration(node, env)
@@ -120,6 +124,25 @@ func checkType(want string, value object.Object, at token.Token) error {
 		return errorAt(at, "expected %s, got %s", want, value.Type())
 	}
 	return nil
+}
+
+// evalPrefix runs `<op><operand>`. The only prefix operator is `-`.
+func evalPrefix(node *ast.PrefixExpression, env *Environment) (object.Object, error) {
+	right, err := Eval(node.Right, env)
+	if err != nil {
+		return nil, err
+	}
+
+	operand, ok := right.(*object.Integer)
+	if !ok {
+		return nil, errorAt(node.Token, "operator '%s' needs an integer, got %s", node.Operator, right.Type())
+	}
+
+	// -MinInt64 is the one negation that does not fit in an int64.
+	if operand.Value == math.MinInt64 {
+		return nil, errorAt(node.Token, "integer overflow")
+	}
+	return &object.Integer{Value: -operand.Value}, nil
 }
 
 // evalInfix runs `left <op> right` on two integers.
