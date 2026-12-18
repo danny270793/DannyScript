@@ -68,9 +68,9 @@ func TestHistory(t *testing.T) {
 // for the whole session, and prints only values, not declarations.
 func TestVariablesPersistBetweenLines(t *testing.T) {
 	// The two declarations/assignments print nothing; only `x` prints 14.
-	// The last prompt has no newline because `exit` quits without one.
+	// No prompts: the input is not a terminal.
 	got := runInput("x: mut int <- 1 + 2 * 3\nx <- x * 2\nx\nexit\n")
-	want := ">> >> >> 14\n>> "
+	want := "14\n"
 	if got != want {
 		t.Errorf("expected %q, got %q", want, got)
 	}
@@ -109,5 +109,27 @@ func TestErrorUnderlinesTheWholeToken(t *testing.T) {
 
 	if !strings.Contains(got, want) {
 		t.Errorf("expected output to contain:\n%s\ngot:\n%s", want, got)
+	}
+}
+
+// TestPipedFilePrintsOnlyResults is the case that looked strange: a file
+// piped into the REPL must print the results and nothing else.
+func TestPipedFilePrintsOnlyResults(t *testing.T) {
+	got := runInput("x: mut int <- 5\nx\nx <- 3\nx\n")
+	want := "5\n3\n"
+	if got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+}
+
+// TestInteractivePromptsAndEOFNewline checks the terminal-style mode: the
+// prompt is shown, and the end of input moves the cursor to a new line.
+func TestInteractivePromptsAndEOFNewline(t *testing.T) {
+	var out bytes.Buffer
+	r := newScannerReader(strings.NewReader("1 + 2\n"), &out, true)
+	run(r, &out)
+	want := ">> 3\n>> \n"
+	if out.String() != want {
+		t.Errorf("expected %q, got %q", want, out.String())
 	}
 }

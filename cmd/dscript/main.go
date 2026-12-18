@@ -9,12 +9,11 @@ import (
 )
 
 func main() {
-	fmt.Println("Dscript REPL. Escribe 'exit' para salir.")
-
-	// On a real terminal we use the interactive REPL (arrow keys and history).
-	// When the input comes from a pipe or a file (`echo "1 + 2" | dscript`),
-	// we read plain lines instead.
+	// On a real terminal we use the interactive REPL (arrow keys and history)
+	// and greet the user. When the input comes from a pipe or a file
+	// (`cat file.ds | dscript`), we print only the results, like `python < file.py`.
 	if isTerminal(os.Stdin) {
+		fmt.Println("Dscript REPL. Escribe 'exit' para salir.")
 		repl.StartInteractive(os.Stdout)
 	} else {
 		repl.Start(os.Stdin, os.Stdout)
