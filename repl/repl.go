@@ -30,14 +30,15 @@ const prompt = ">> "
 const fileName = "stdin"
 
 // Start runs the REPL reading plain lines from `in`, with no line editing and
-// no history. Use it for pipes and tests; for a real terminal use
+// no history. It prints no prompts, so the output is only the results, like
+// `python < file.py`. Use it for pipes and tests; for a real terminal use
 // StartInteractive.
 //
 // It takes an io.Reader and an io.Writer instead of using os.Stdin/os.Stdout
 // directly. That way tests can pass in-memory buffers (strings.NewReader /
 // bytes.Buffer) without a terminal.
 func Start(in io.Reader, out io.Writer) {
-	run(newScannerReader(in, out), out)
+	run(newScannerReader(in, out, false), out)
 }
 
 // StartInteractive runs the REPL on a real terminal. The up arrow brings back
@@ -54,7 +55,7 @@ func StartInteractive(out io.Writer) {
 	// program, so we can just cancel the current line.
 	state.SetCtrlCAborts(true)
 
-	run(&linerReader{state: state}, out)
+	run(&linerReader{state: state, out: out}, out)
 }
 
 // run is the loop itself. It does not know where the lines come from: that
@@ -80,12 +81,8 @@ func run(r lineReader, out io.Writer) {
 		// is io.EOF, which in a terminal is Ctrl+D (Ctrl+Z then Enter on
 		// Windows) and with piped input happens when the data runs out.
 		if err != nil {
-			// The prompt ">> " was printed WITHOUT a newline. If we returned
-			// now, the shell prompt would appear glued to it (">> $ ").
-			// Printing an empty line moves the cursor to the next line.
-			fmt.Fprintln(out)
-
-			// Leave run, which ends the REPL. We return and not `continue`
+			// Leave run, which ends the REPL. The reader has already moved the
+			// cursor to a new line if a prompt was shown. We return and not `continue`
 			// because after EOF every later read would fail too, so looping
 			// again would spin forever.
 			return
