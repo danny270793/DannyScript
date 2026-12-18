@@ -22,10 +22,29 @@ func TestValidInputPrintsTree(t *testing.T) {
 	}
 }
 
-func TestParserErrorsArePrinted(t *testing.T) {
-	got := runInput("(1 + 2\nexit\n")
-	want := "\tparser error: expected next token to be ), got EOF instead\n"
+func TestErrorIsShownLikeRust(t *testing.T) {
+	got := runInput("y: int <- (1 +\nexit\n")
+
+	// The caret goes under column 15, so 14 spaces come before it.
+	want := "error: unexpected EOF, expected an expression\n" +
+		" --> stdin:1:15\n" +
+		"  |\n" +
+		"1 | y: int <- (1 +\n" +
+		"  | " + strings.Repeat(" ", 14) + "^\n"
+
 	if !strings.Contains(got, want) {
-		t.Errorf("expected output to contain %q, got %q", want, got)
+		t.Errorf("error block not found.\nexpected to contain:\n%s\ngot:\n%s", want, got)
+	}
+}
+
+func TestErrorUnderlinesTheWholeToken(t *testing.T) {
+	got := runInput("danny vaca\nexit\n")
+
+	// `vaca` starts at column 7 and has 4 letters.
+	want := "1 | danny vaca\n" +
+		"  | " + strings.Repeat(" ", 6) + "^^^^\n"
+
+	if !strings.Contains(got, want) {
+		t.Errorf("expected output to contain:\n%s\ngot:\n%s", want, got)
 	}
 }

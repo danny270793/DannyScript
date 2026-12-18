@@ -16,6 +16,13 @@
 // An expression also stops at a line break, so `1` followed by `-2` on the
 // next line are two statements, not `1 - 2`. The exceptions are inside
 // parentheses, and after an operator at the end of a line (`1 +` then `2`).
+//
+// Error handling has three parts:
+//   - every error remembers WHERE it happened (line, column, length);
+//   - a statement must end at a line break or at the end of the input, so
+//     `danny vaca` is an error and not two silent statements;
+//   - after an error the parser skips the rest of that statement, so one
+//     mistake gives one error instead of a chain of confusing ones.
 package parser
 
 import (
@@ -23,6 +30,7 @@ import (
 	"strconv"
 
 	"dscript/ast"
+	"dscript/diag"
 	"dscript/lexer"
 	"dscript/token"
 )
@@ -46,6 +54,10 @@ var precedences = map[token.Type]int{
 	token.SLASH:    PRODUCT,
 }
 
+// Error is one syntax problem found while parsing. It is the shared
+// diag.Error; the alias keeps the name short where the parser uses it.
+type Error = diag.Error
+
 // Two kinds of functions the parser calls, one per kind of token:
 //   - prefix: the token starts an expression (a number, a name, `(`).
 //   - infix:  the token sits between two expressions (`+`, `*`), so it
@@ -58,7 +70,7 @@ type (
 // Parser holds the lexer, the two-token window and the errors found so far.
 type Parser struct {
 	l      *lexer.Lexer
-	errors []string
+	errors []Error
 
 	// The parser always keeps the current token and the one after it.
 	// Looking one token ahead is enough to decide what to do next.
@@ -77,7 +89,7 @@ type Parser struct {
 func New(l *lexer.Lexer) *Parser {
 	p := &Parser{
 		l:      l,
-		errors: []string{},
+		errors: []Error{},
 	}
 
 	// Register which function handles each token type. We store the METHOD
@@ -103,24 +115,62 @@ func New(l *lexer.Lexer) *Parser {
 }
 
 // Errors returns every problem found while parsing. An empty list means success.
-func (p *Parser) Errors() []string {
+func (p *Parser) Errors() []Error {
 	return p.errors
 }
 
 // ParseProgram is the public entry point. It parses statements until EOF.
+// A statement that has an error is dropped from the result, and the parser
+// skips ahead to the start of the next one.
 func (p *Parser) ParseProgram() *ast.Program {
 	program := &ast.Program{Statements: []ast.Statement{}}
 
 	for !p.curTokenIs(token.EOF) {
+		// We detect "did this statement fail?" by counting the errors
+		// before and after parsing it.
+		before := len(p.errors)
+
 		stmt := p.parseStatement()
-		// Skip nil: it means that statement failed. The error is already saved.
-		if stmt != nil {
+		if len(p.errors) == before {
+			p.endStatement()
+		}
+
+		if len(p.errors) > before {
+			p.synchronize()
+		} else if stmt != nil {
 			program.Statements = append(program.Statements, stmt)
 		}
+
 		p.nextToken()
 	}
 
 	return program
+}
+
+// endStatement checks that the statement we just parsed ends properly: at
+// the end of the input, or because the next token is on a later line.
+// Anything else on the same line, like `danny vaca` or `x: int <- 1;`, is an
+// error.
+func (p *Parser) endStatement() {
+	switch {
+	case p.peekTokenIs(token.EOF), p.peekToken.Line > p.curToken.Line:
+		// Fine: the statement ends here.
+	case p.peekTokenIs(token.ILLEGAL):
+		p.errorAt(p.peekToken, illegalMessage(p.peekToken))
+	default:
+		p.errorAt(p.peekToken, fmt.Sprintf(
+			"unexpected %s after expression, expected a new line", describe(p.peekToken)))
+	}
+}
+
+// synchronize is the error recovery ("panic mode"). After a mistake we do not
+// know what the tokens that follow mean, so we skip them until the end of
+// the line or the end of the input. ParseProgram then continues from the
+// next statement.
+func (p *Parser) synchronize() {
+	for !p.curTokenIs(token.EOF) && p.peekToken.Line <= p.curToken.Line {
+		p.nextToken()
+	}
 }
 
 // parseStatement decides which kind of statement starts at curToken.
@@ -141,6 +191,7 @@ func (p *Parser) parseStatement() ast.Statement {
 }
 
 // parseDeclarationStatement parses `<name>: <type> <- <expression>`.
+// The ending (end of line) is checked later by ParseProgram.
 //
 // parseStatement only calls this when curToken is the name and the next
 // token is `:`, so the first two tokens are already known to be right.
@@ -188,7 +239,7 @@ func (p *Parser) parseExpression(precedence int) ast.Expression {
 	// First, the token we are on must be able to START an expression.
 	prefix := p.prefixParseFns[p.curToken.Type]
 	if prefix == nil {
-		p.noPrefixParseFnError(p.curToken.Type)
+		p.noPrefixParseFnError(p.curToken)
 		return nil
 	}
 	leftExp := prefix()
@@ -226,7 +277,7 @@ func (p *Parser) parseIntegerLiteral() ast.Expression {
 	// Base 10 on purpose. With base 0, "010" would be read as octal (8).
 	value, err := strconv.ParseInt(p.curToken.Literal, 10, 64)
 	if err != nil {
-		p.errors = append(p.errors, fmt.Sprintf("could not parse %q as integer", p.curToken.Literal))
+		p.errorAt(p.curToken, fmt.Sprintf("could not parse %q as integer", p.curToken.Literal))
 		return nil
 	}
 	return &ast.IntegerLiteral{Token: p.curToken, Value: value}
@@ -290,24 +341,56 @@ func (p *Parser) peekTokenIs(t token.Type) bool {
 
 // expectPeek is the usual way to require a token. If the next token is what
 // we need, it advances onto it and returns true. Otherwise it records an error
-// and returns false.
+// (pointing at that next token) and returns false.
 func (p *Parser) expectPeek(t token.Type) bool {
 	if p.peekTokenIs(t) {
 		p.nextToken()
 		return true
 	}
-	p.peekError(t)
+	p.errorAt(p.peekToken, fmt.Sprintf(
+		"expected next token to be %s, got %s instead", t, describe(p.peekToken)))
 	return false
 }
 
-func (p *Parser) peekError(t token.Type) {
-	msg := fmt.Sprintf("expected next token to be %s, got %s instead", t, p.peekToken.Type)
-	p.errors = append(p.errors, msg)
+// noPrefixParseFnError is reported when a token appears where an expression
+// should start, for example the `;` in `x: int <- ;`.
+func (p *Parser) noPrefixParseFnError(tok token.Token) {
+	if tok.Type == token.ILLEGAL {
+		p.errorAt(tok, illegalMessage(tok))
+		return
+	}
+	p.errorAt(tok, fmt.Sprintf("unexpected %s, expected an expression", describe(tok)))
 }
 
-func (p *Parser) noPrefixParseFnError(t token.Type) {
-	msg := fmt.Sprintf("no prefix parse function for %s found", t)
-	p.errors = append(p.errors, msg)
+// errorAt records an error located at the given token.
+func (p *Parser) errorAt(tok token.Token, msg string) {
+	p.errors = append(p.errors, Error{
+		Msg:    msg,
+		Line:   tok.Line,
+		Column: tok.Column,
+		Length: len(tok.Literal),
+	})
+}
+
+// describe shows a token the way a human wants to read it in a message.
+//
+//	)            -> )
+//	EOF          -> EOF
+//	IDENT "vaca" -> IDENT(vaca)
+//
+// When the type and the text are the same (operators), only one is shown.
+func describe(tok token.Token) string {
+	if tok.Type == token.EOF {
+		return "EOF"
+	}
+	if string(tok.Type) == tok.Literal {
+		return tok.Literal
+	}
+	return fmt.Sprintf("%s(%s)", tok.Type, tok.Literal)
+}
+
+func illegalMessage(tok token.Token) string {
+	return fmt.Sprintf("illegal character '%s'", tok.Literal)
 }
 
 // peekPrecedence gives the precedence of the next token. Tokens that are not
