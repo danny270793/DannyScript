@@ -29,6 +29,11 @@ func TestEvalValues(t *testing.T) {
 		{"1 + 2 * 3", "7"},
 		{"(1 + 2) * 3", "9"},
 		{"10 - 4 / 2", "8"},
+		{"-5", "-5"},
+		{"3 - -2", "5"},
+		{"-(2 + 3)", "-5"},
+		{"-2 * 3", "-6"},
+		{"x: mut int <- 4\n-x", "-4"},
 		{"x: int <- 5\nx", "5"},
 		{"x: mut int <- 3\nx <- 6\nx", "6"},
 		{"a: int <- 2\nb: int <- a * 3\nb", "6"},
@@ -71,6 +76,8 @@ func TestEvalErrors(t *testing.T) {
 		{"x: mut int <- 1\nx <- 2 / 0", "division by zero", 2, 8, 1},
 		// Overflow is an error at the operator, never a silently wrapped value.
 		{"9223372036854775807 + 1", "integer overflow", 1, 21, 1},
+		// -MinInt64 does not fit in an int64; the error points at the minus.
+		{"m: int <- 0 - 9223372036854775807 - 1\n-m", "integer overflow", 2, 1, 1},
 		{"0 - 9223372036854775807 - 2", "integer overflow", 1, 25, 1},
 		{"4611686018427387904 * 2", "integer overflow", 1, 21, 1},
 		{"m: int <- 0 - 9223372036854775807 - 1\nm / (0 - 1)", "integer overflow", 2, 3, 1},

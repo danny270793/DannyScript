@@ -157,6 +157,27 @@ func (il *IntegerLiteral) expressionNode()      {}
 func (il *IntegerLiteral) TokenLiteral() string { return il.Token.Literal }
 func (il *IntegerLiteral) String() string       { return il.Token.Literal }
 
+// PrefixExpression is an operator in front of one operand: `-x`, `-(2 + 3)`.
+type PrefixExpression struct {
+	Token    token.Token // the operator token, for example `-`
+	Operator string
+	Right    Expression
+}
+
+func (pe *PrefixExpression) expressionNode()      {}
+func (pe *PrefixExpression) TokenLiteral() string { return pe.Token.Literal }
+
+// String wraps the operation in parentheses: `-x` prints as `(-x)`.
+func (pe *PrefixExpression) String() string {
+	var out bytes.Buffer
+	out.WriteString("(" + pe.Operator)
+	if pe.Right != nil {
+		out.WriteString(pe.Right.String())
+	}
+	out.WriteString(")")
+	return out.String()
+}
+
 // InfixExpression is a binary operation: `left <operator> right`.
 type InfixExpression struct {
 	Token    token.Token // the operator token, for example `+`

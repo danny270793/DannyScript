@@ -43,6 +43,7 @@ const (
 	LOWEST
 	SUM     // + -
 	PRODUCT // * /
+	PREFIX  // -x, the unary minus: binds tighter than any binary operator
 )
 
 // precedences says how strongly each infix operator binds.
@@ -98,6 +99,7 @@ func New(l *lexer.Lexer) *Parser {
 		token.IDENT:  p.parseIdentifier,
 		token.INT:    p.parseIntegerLiteral,
 		token.LPAREN: p.parseGroupedExpression,
+		token.MINUS:  p.parsePrefixExpression,
 	}
 	p.infixParseFns = map[token.Type]infixParseFn{
 		token.PLUS:     p.parseInfixExpression,
@@ -291,6 +293,20 @@ func (p *Parser) parseExpression(precedence int) ast.Expression {
 // parentheses.
 func (p *Parser) canContinue() bool {
 	return p.parenDepth > 0 || p.peekToken.Line == p.curToken.Line
+}
+
+// parsePrefixExpression parses `-<expression>`. The operand is parsed with
+// PREFIX precedence, so `-2 * 3` is `(-2) * 3`, while `-(2 + 3)` negates the
+// whole group.
+func (p *Parser) parsePrefixExpression() ast.Expression {
+	expr := &ast.PrefixExpression{Token: p.curToken, Operator: p.curToken.Literal}
+
+	p.nextToken() // move past the `-` onto the operand
+	expr.Right = p.parseExpression(PREFIX)
+	if expr.Right == nil {
+		return nil // the operand already failed; that error is enough
+	}
+	return expr
 }
 
 // parseIdentifier turns an IDENT token into an ast.Identifier.

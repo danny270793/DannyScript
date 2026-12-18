@@ -71,6 +71,12 @@ func TestOperatorPrecedence(t *testing.T) {
 		{"(1 + 2) * 3", "((1 + 2) * 3)"}, // parentheses change the grouping
 		{"x: int <- 1 + 2 * 3", "x: int <- (1 + (2 * 3))"},
 		{"x * y + z", "((x * y) + z)"}, // identifiers behave like numbers
+		// Unary minus binds tighter than any binary operator.
+		{"-2 * 3", "((-2) * 3)"},
+		{"-(2 + 3)", "(-(2 + 3))"},
+		{"1 - -2", "(1 - (-2))"},
+		{"- -3", "(-(-3))"},
+		{"-x + y", "((-x) + y)"},
 		// A line break inside parentheses, or after an operator, does not end the expression.
 		{"(1 +\n2) * 3", "((1 + 2) * 3)"},
 		{"1 +\n2", "(1 + 2)"},
@@ -93,6 +99,7 @@ func TestStatementEndings(t *testing.T) {
 	}{
 		{"a: int <- 1\nb: int <- 2\na + b", 3}, // a new line ends a statement
 		{"1\n\n2", 2},                          // blank lines are nothing
+		{"1\n-2", 2},                           // a line starting with - is a new statement
 		{"", 0},                                // empty input is fine
 	}
 
@@ -129,6 +136,7 @@ func TestParserErrors(t *testing.T) {
 		// Plain expressions.
 		{"(1 + 2", "expected next token to be ), got EOF instead", 1, 7, 0},
 		{")", "unexpected ), expected an expression", 1, 1, 1},
+		{"-", "unexpected EOF, expected an expression", 1, 2, 0},
 		{"(4^2)", "expected next token to be ), got ILLEGAL(^) instead", 1, 3, 1},
 		{"1 + 2 ^ 3", "illegal character '^'", 1, 7, 1},
 		// Two expressions side by side used to be accepted silently.
@@ -136,7 +144,6 @@ func TestParserErrors(t *testing.T) {
 		{"34-3k/4*(4^2-3)-5", "unexpected IDENT(k) after expression, expected a new line", 1, 5, 1},
 		// An operator at the start of a line is not a continuation.
 		{"1\n+ 2", "unexpected +, expected an expression", 2, 1, 1},
-		{"1\n-2", "unexpected -, expected an expression", 2, 1, 1},
 	}
 
 	for _, tt := range tests {
