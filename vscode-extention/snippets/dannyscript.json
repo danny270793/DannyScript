@@ -1,0 +1,82 @@
+{
+  "define variable": {
+    "prefix": "define",
+    "body": ["define ${1:name} as ${2|integer,decimal,string,boolean|} by set ${3:value}"],
+    "description": "A variable with a value"
+  },
+  "define function": {
+    "prefix": "define",
+    "body": ["define ${1:Name} which receives ${2:a} as ${3:integer} and returns ${4:integer}", "\texit with ${5:value}"],
+    "description": "A function"
+  },
+  "define struct": {
+    "prefix": "define",
+    "body": ["define ${1:Name} which has", "\t${2:Field} as ${3:string}"],
+    "description": "A struct"
+  },
+  "define enum": {
+    "prefix": "define",
+    "body": ["define ${1:Name} as one of", "\t${2:First}", "\t${3:Second}"],
+    "description": "An enum"
+  },
+  "define method": {
+    "prefix": "define",
+    "body": ["define ${1:Name} for ${2:Type}", "\t$0"],
+    "description": "A method of a struct"
+  },
+  "if": {
+    "prefix": "if",
+    "body": ["if ${1:condition}", "\t$0"],
+    "description": "if"
+  },
+  "if else": {
+    "prefix": "if",
+    "body": ["if ${1:condition}", "\t$2", "else", "\t$0"],
+    "description": "if with else"
+  },
+  "loop while": {
+    "prefix": "loop",
+    "body": ["loop while ${1:condition}", "\t$0"],
+    "description": "Repeat while a condition is true"
+  },
+  "loop forever": {
+    "prefix": "loop",
+    "body": ["loop forever", "\t$0"],
+    "description": "Repeat until exit loop"
+  },
+  "for each": {
+    "prefix": "for",
+    "body": ["for each ${1:item} in ${2:items}", "\t$0"],
+    "description": "Run once for each item in a list"
+  },
+  "for each range": {
+    "prefix": "for",
+    "body": ["for each ${1:i} in ${2:1} to ${3:10}", "\t$0"],
+    "description": "Run once for each number in a range, including the last"
+  },
+  "match": {
+    "prefix": "match",
+    "body": ["match ${1:value}", "\twhen is ${2:option} ${3:result}", "\totherwise ${4:result}"],
+    "description": "Choose a branch by a value"
+  },
+  "import": {
+    "prefix": "from",
+    "body": ["from ${1:system/io} import ${2:Stdout}"],
+    "description": "Import names from a library"
+  },
+  "call that can fail": {
+    "prefix": "call",
+    "body": ["from ${1:Stdin} call ${2:ReadLine} with ${3:\"prompt\"} or do", "\t$0"],
+    "description": "A call with its error handled"
+  },
+  "print": {
+    "prefix": "print",
+    "body": ["from Stdout call PrintLine with \"$1\""],
+    "description": "Print a line"
+  },
+  "comment block": {
+    "prefix": "comment",
+    "body": ["comment", "\t$0"],
+    "description": "A comment over several lines"
+  }
+}
