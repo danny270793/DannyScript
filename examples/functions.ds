@@ -1,0 +1,24 @@
+from system/io import Stdout
+
+define Square which receives n as integer and returns integer
+    exit with n * n
+
+define Hello which receives name as string
+    from Stdout call PrintLine with "hello ${name}"
+
+comment
+    exit function leaves a function that gives no value
+define Greet which receives name as string
+    if name equals ""
+        exit function
+    from Stdout call PrintLine with "hi ${name}"
+
+define four as integer by call Square with 4
+call Hello with "Ana"
+call Greet with ""
+from Stdout call PrintLine with "four squared is ${four}"
+
+comment
+    parentheses are only used to group
+define total as integer by set (2 + 3) * 4
+from Stdout call PrintLine with "total ${total}"
