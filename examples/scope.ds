@@ -1,0 +1,36 @@
+from system/io import Stdout
+
+comment
+    a name defined in a block exists only in that block
+define flag as boolean by set True
+if flag
+    define inside as integer by set 1
+    from Stdout call PrintLine with "inside ${inside}"
+
+comment
+    this is a compile error, because inside is not visible here:
+    from Stdout call PrintLine with "${inside}"
+
+comment
+    shadowing: a block looks for a name in itself first, then in the blocks around it
+define level as integer by set 1
+if flag
+    define level as integer by set 2
+    from Stdout call PrintLine with "inner ${level}"
+from Stdout call PrintLine with "outer ${level}"
+
+comment
+    this is a compile error, because level is already defined in this block:
+    define level as integer by set 3
+
+comment
+    a field can have the same name as its type, because it is always read through its owner
+define Country as one of Ecuador Peru
+define Person which has
+    Country as Country
+define p as Person with Country Country.Peru
+from Stdout call PrintLine with "${p.Country}"
+
+comment
+    this is a compile error, because Country is already a type here:
+    define Country as integer by set 1
