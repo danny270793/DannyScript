@@ -31,6 +31,10 @@ const SYSTEM = {
   },
 };
 
+// The fields of each File that GetFilesAndFolders returns. Keep in step with
+// newFile in language/evaluator/evaluator.go.
+const FILE_FIELDS = { Name: 'string', Parent: 'string', Size: 'integer', IsFolder: 'boolean' };
+
 const RESULT_PARTS = {
   IsOk: 'True when there is a value',
   Value: 'the value, only after checking IsOk',
@@ -50,7 +54,7 @@ const isBlank = (line) => line.trim() === '';
 // working while the file is half typed.
 function parse(text) {
   const lines = text.split(/\r?\n/);
-  const out = { enums: {}, structs: {}, methods: {}, funcs: {}, vars: {}, imports: {} };
+  const out = { enums: {}, structs: { File: FILE_FIELDS }, methods: {}, funcs: {}, vars: {}, imports: {} };
 
   const children = (i) => {
     const base = indentOf(lines[i]);
@@ -107,10 +111,13 @@ function parse(text) {
       return;
     }
     if ((m = /^\s*define\s+(\w+)\s+as\s+(?:mutable\s+)?(?:New\s+)?(\w+)/.exec(line))) {
-      out.vars[m[1]] = m[2];
+      // A value that can fail is a result, whatever its basic type is.
+      out.vars[m[1]] = /\bor\s+Error\b/.test(line) ? 'result' : m[2];
       return;
     }
-    if ((m = /^\s*for\s+each\s+(\w+)\s+in\b/.exec(line))) out.vars[m[1]] = null;
+    if ((m = /^\s*for\s+each\s+(\w+)\s+in\b/.exec(line))) {
+      out.vars[m[1]] = /\bDirectory\s+call\s+GetFilesAndFolders\b/.test(line) ? 'File' : null;
+    }
   });
   return out;
 }
@@ -202,7 +209,13 @@ function complete({ text, line, before, trigger = '', readLocal = () => null }) 
     if (type && doc.enums[type]) {
       return [item('Text', 'field', RESULT_PARTS.Text)];
     }
-    return Object.entries(RESULT_PARTS).map(([n, d]) => item(n, 'field', d));
+    // Only a result, or an error, has these parts. For anything else the
+    // type is unknown, and listing result parts would be wrong.
+    const last = path[path.length - 1];
+    if ((path.length === 1 && doc.vars[path[0]] === 'result') || last === 'Error' || last === 'Cause') {
+      return Object.entries(RESULT_PARTS).map(([n, d]) => item(n, 'field', d));
+    }
+    return [];
   }
 
   // from <name> call <member>
