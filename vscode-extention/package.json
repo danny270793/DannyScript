@@ -1,0 +1,60 @@
+{
+  "name": "dannyscript",
+  "displayName": "DannyScript",
+  "description": "Syntax highlighting for DannyScript (.ds) files",
+  "version": "0.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "dannyscript",
+        "aliases": [
+          "DannyScript",
+          "dannyscript"
+        ],
+        "extensions": [
+          ".ds"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "dannyscript",
+        "scopeName": "source.dannyscript",
+        "path": "./syntaxes/dannyscript.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "dannyscript",
+        "path": "./snippets/dannyscript.json"
+      }
+    ],
+    "configuration": {
+      "title": "DannyScript",
+      "properties": {
+        "dannyscript.executablePath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the dscript program that checks files for errors. Leave empty to look for DannyScript/language/dscript in the workspace."
+        },
+        "dannyscript.checkOnType": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show errors while typing, not only when the file is saved."
+        }
+      }
+    }
+  },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:dannyscript"
+  ]
+}
