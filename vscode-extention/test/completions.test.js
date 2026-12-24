@@ -30,6 +30,8 @@ check('struct fields after "ana."', labels(objects + '\nfrom Stdout call PrintLi
 check('methods after "from ana call"', labels(objects + '\nfrom ana call ', 'from ana call ', ' '), ['Greet', 'Live', 'Travel']);
 check('self fields inside a method', labels('define Person which has\n    Name as string\n    Age as integer\n\ndefine Greet for Person\n    x self.', '    x self.', '', 5), ['Name', 'Age']);
 check('result parts after unknown value.', labels('define r as integer or Error by call F\nr.', 'r.'), ['IsOk', 'Value', 'Error']);
+check('File fields inside a for each over GetFilesAndFolders', labels('from system/filesystem import Directory\nfor each file in from Directory call GetFilesAndFolders with "." or panic with error\n    from Stdout call PrintLine with file.', '    from Stdout call PrintLine with file.', '', 2), ['Name', 'Parent', 'Size', 'IsFolder'], ['IsOk', 'Value']);
+check('no suggestions for a name of unknown type', labels('define n as string by set "x"\nfrom Stdout call PrintLine with n.', 'from Stdout call PrintLine with n.', '', 1), [], ['IsOk', 'Name']);
 check('types after "as"', labels(objects + '\ndefine q as ', 'define q as '), ['integer', 'string', 'Country', 'Person', 'list of', 'Map of']);
 check('by sources', labels('define q as integer by ', 'define q as integer by '), ['set', 'call', 'match']);
 check('call lists functions', labels('define Hello which receives n as string\n    exit with n\ncall ', 'call ', ' '), ['Hello']);
