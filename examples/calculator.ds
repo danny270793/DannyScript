@@ -1,0 +1,80 @@
+comment
+    build-in libraries came from system
+    installed libraries should have this from provider/library like danny270793/parser
+    local libraries are imported by name, so "from math" reads ./math.ds
+from system/io import Stdout Stderr Stdin
+from system/types import Integer
+from math import Add Subtract Multiply Divide
+
+define shouldDebug as boolean by set True
+
+comment
+    loops asking to user for a value until that value is a string that parses to integer
+define ReadInt which receives prompt as string and returns integer
+    loop forever
+        define text as string by
+            comment
+                call a function with or means that i should handle that error here and return a value
+                call a function without or means that error will propagate up, so instead of "value" will have "value or Error" to return
+            from Stdin call ReadLine with prompt or do
+                from Stderr call PrintLine with "error reading, try again"
+                if shouldDebug
+                    from Stderr call PrintError with error
+                comment go back to the start of the loop
+                restart loop
+        define number as integer by
+            from Integer call fromString with text or do
+                comment on "or ..." error is the error that was returned instead of the value
+                from Stderr call PrintLine with "error converting to number the value $text"
+                if shouldDebug
+                    from Stderr call PrintError with error
+                comment go back to the start of the loop
+                restart loop
+        exit with number
+
+define Operation as one of
+    Add as "+"
+    Subtract as "-"
+    Multiply as "*"
+    Divide as "/"
+
+define ReadOperation which returns Operation
+    loop forever
+        define text as string by
+            from Stdin call ReadLine with "operation (+ ,- , *, /) >> " or do
+                from Stderr call PrintLine with "error reading, try again"
+                if shouldDebug
+                    from Stderr call PrintError with error
+                restart loop
+        define operation as Operation by
+            comment match should cover all possible values or have otherwise as default value
+            match text
+                when is "+" Operation.Add
+                when is "-" Operation.Subtract
+                when is "*" Operation.Multiply
+                when is "/" Operation.Divide
+                otherwise
+                    from Stderr call PrintLine with "error converting to operation the value $text"
+                    restart loop
+        exit with operation
+
+loop forever
+    define a as integer by
+        comment when functions is already here no "from xxx call" is needed, just call
+        call ReadInt with "a >> "
+
+    define b as integer by
+        call ReadInt with "b >> "
+
+    define operation as Operation by
+        call ReadOperation
+
+    comment when match over anum otherwise is not needed
+    define c as integer by match operation
+        when is Operation.Add a + b
+        when is Operation.Subtract a - b
+        when is Operation.Multiply a * b
+        when is Operation.Divide a / b or do
+            from Stderr call PrintLine with "error operating" error
+            restart loop
+    from Stdout call PrintLine with "$a ${operation.Text} $b = $c"

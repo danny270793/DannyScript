@@ -1,0 +1,18 @@
+from system/io import Stdout
+
+comment
+    a capitalized name is public
+    a lowercase name is private to the struct and its functions
+define Account which has
+    Owner as string
+    balance as mutable integer by set 0
+
+define record for Account
+    from Stdout call PrintLine with "money moved for ${self.Owner}"
+
+define Deposit for Account which receives amount as integer
+    change self.balance to self.balance + amount
+    from self call record
+
+define Total for Account which returns integer
+    exit with self.balance

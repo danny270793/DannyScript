@@ -1,0 +1,14 @@
+from system/types import List
+from system/io import Stdout
+
+define Country as one of Spain Ecuador Colombia Peru
+define travels as mutable list of Country by set from List Empty
+
+add Country.Ecuador to travels
+add Country.Spain to travels
+add Country.Colombia to travels
+add Country.Peru to travels
+
+from Stdout call PrintLine with "i was born into ${travels at 0 or panic with error}"
+from Stdout call PrintLine with "my first travel was to ${travels at 1 or panic with error}"
+from Stdout call PrintLine with "and my last travel was to ${travels at -1 or panic with error}"

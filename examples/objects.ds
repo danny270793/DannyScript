@@ -1,0 +1,37 @@
+from system/io import Stdout
+from system/types import List
+
+define Country as one of Ecuador Colombia Peru
+
+define Person which has
+    Name as string
+    Country as Country
+    Counter as mutable integer by set 0
+    Age as mutable integer by set 0
+    Travels as mutable list of Country by set from List Empty
+
+define New for Person which receives name as string and returns Person
+    define person as Person with Name name Country Country.Ecuador
+    add Country.Ecuador to person.Travels
+    exit with person
+
+define Greet for Person
+    change self.Counter to self.Counter + 1
+    from Stdout call PrintLine with "Hello, my name is ${self.Name} and i'm from ${self.Country}"
+
+define Live for Person
+    change self.Age to self.Age + 1
+
+define Travel for Person which receives country as Country
+    add country to self.Travels
+
+define ana as New Person with "Ana"
+from ana call Greet
+
+loop while ana.Age is less than 10
+    from ana call Live
+    from Stdout call PrintLine with "${ana.Name} now has ${ana.Age} years"
+
+from Stdout call PrintLine with "I have traveled to"
+for each country in ana.Travels
+    from Stdout call PrintLine with "country ${country}"

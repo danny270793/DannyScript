@@ -1,0 +1,55 @@
+from system/io import Stdout
+from system/types import Integer
+from math import Divide
+
+comment
+    a call that can fail gives integer or Error, and you read it with IsOk, Value and Error
+define quotient as integer or Error by call Divide with 7 0
+if quotient.IsOk
+    from Stdout call PrintLine with "value ${quotient.Value}"
+else
+    from Stdout call PrintLine with "error ${quotient.Error}"
+
+comment
+    or with one value: that value is used when the call fails
+define safe as integer by call Divide with 7 0 or 0
+from Stdout call PrintLine with "safe ${safe}"
+
+comment
+    this is a compile error, because or always leaves a plain value, so the type must be integer:
+    define wrong as integer or Error by call Divide with 7 0 or 0
+
+comment
+    or with a block: the block must give a value or leave the function
+define Half which receives n as integer and returns integer
+    define h as integer by call Divide with n 2 or do
+        exit with 0
+    exit with h
+
+from Stdout call PrintLine with "half of 10 is ${call Half with 10}"
+
+comment
+    or panic with error stops the program and prints the error
+define number as integer by from Integer call fromString with "12" or panic with error
+from Stdout call PrintLine with "number ${number}"
+
+comment
+    an Error keeps its message and the stack where it was created
+    passing the old error to a new one wraps it, so both are kept
+define ReadPort which receives text as string and returns integer or Error
+    define parsedPort as integer by from Integer call fromString with text or do
+        exit with Error with "the port is not valid" error
+    exit with parsedPort
+
+comment
+    an error has a Message, a Stack, and a Cause when it wraps another error
+define checked as integer or Error by call ReadPort with "abc"
+if not checked.IsOk
+    from Stdout call PrintLine with "message: ${checked.Error.Message}"
+    from Stdout call PrintLine with "stack: ${checked.Error.Stack}"
+    if checked.Error.HasCause
+        from Stdout call PrintLine with "cause: ${checked.Error.Cause.Message}"
+
+comment
+    panic stops the program, prints the error with its stack, and cannot be caught
+define port as integer by call ReadPort with "abc" or panic with error

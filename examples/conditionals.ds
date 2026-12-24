@@ -1,0 +1,46 @@
+from system/io import Stdout
+
+define age as integer by set 17
+define hasTicket as boolean by set True
+
+if age is less than 18 and hasTicket
+    from Stdout call PrintLine with "minor with a ticket"
+else if age is less than 18
+    from Stdout call PrintLine with "minor without a ticket"
+else
+    from Stdout call PrintLine with "adult"
+
+if not hasTicket
+    from Stdout call PrintLine with "buy a ticket"
+
+comment
+    comparisons: equals, is less than, is greater than
+if age equals 17
+    from Stdout call PrintLine with "seventeen"
+
+define label as string by match age
+    when is 17 "seventeen"
+    when is 18 "eighteen"
+    otherwise "another age"
+from Stdout call PrintLine with "${label}"
+
+comment
+    or between two booleans is logic
+if age is less than 13 or age is greater than 65
+    from Stdout call PrintLine with "discount"
+
+define IsAllowed which receives years as integer and returns boolean or Error
+    if years is less than 0
+        exit with Error with "age cannot be negative"
+    exit with years is greater than 17
+
+comment
+    or after a call that can fail handles the error, so save the result first
+define allowed as boolean by call IsAllowed with age or False
+if allowed or hasTicket
+    from Stdout call PrintLine with "come in"
+
+comment
+    or group it with parentheses
+if (call IsAllowed with age or False) or hasTicket
+    from Stdout call PrintLine with "come in"

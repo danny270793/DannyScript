@@ -1,0 +1,24 @@
+from system/types import Map List
+from system/io import Stdout
+
+define Country as one of Spain Ecuador Argentina
+define persons as mutable Map of string and Country by set from Map Empty
+
+add Country.Ecuador to persons at "Moises Caicedo"
+add Country.Spain to persons at "Lamine Yamal"
+add Country.Argentina to persons at "Lionel Messi"
+
+define name as string by set "Lionel Messi"
+from Stdout call PrintLine with "$name is from ${persons at name or panic with error}"
+
+comment
+    a key is a basic type, a value can be anything, including a list
+define groups as mutable Map of string and mutable list of integer by set from Map Empty
+add from List Empty to groups at "even"
+
+comment
+    reading a list from a map gives the same list, not a copy, so adding to it changes the map
+define evens as mutable list of integer by set groups at "even" or panic with error
+add 2 to evens
+add 4 to evens
+from Stdout call PrintLine with "first even is ${evens at 0 or panic with error}"

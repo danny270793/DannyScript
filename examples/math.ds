@@ -1,0 +1,13 @@
+define Add which receives a as integer b as integer and returns integer
+    exit with a + b
+
+define Subtract which receives a as integer b as integer and returns integer
+    exit with a - b
+
+define Multiply which receives a as integer b as integer and returns integer
+    exit with a * b
+
+define Divide which receives a as integer b as integer and returns integer or Error
+    if b equals 0
+        exit with Error with "b should not be 0"
+    exit with a / b

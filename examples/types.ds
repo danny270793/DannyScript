@@ -1,0 +1,52 @@
+from system/io import Stdout
+
+comment
+    the basic types are integer, decimal, string and boolean
+define whole as integer by set 7
+define price as decimal by set 2.5
+define name as string by set "Ana"
+define ready as boolean by set True
+
+comment
+    integer division cuts the decimals without rounding, so 7 / 2 is 3
+    dividing can fail, so it needs or
+define half as integer by set whole / 2 or panic with error
+from Stdout call PrintLine with "half is ${half}"
+
+comment
+    equals also works on enums and structs
+define Color as one of Red Green
+define favorite as Color by set Color.Red
+if favorite equals Color.Red
+    from Stdout call PrintLine with "red"
+
+comment
+    change gives a new value, and only works on mutable names and fields
+define fixed as integer by set 3
+define total as mutable integer by set 3
+change total to 5
+
+comment
+    this is a compile error, because fixed is not mutable:
+    change fixed to 5
+
+comment
+    a mutable field can change even when the variable that holds the struct is not mutable
+define Pet which has
+    Name as string
+    Age as mutable integer by set 0
+define pet as Pet with Name "Toby"
+change pet.Age to 3
+
+comment
+    numbers, strings and booleans are copied, so second stays 1
+define first as mutable integer by set 1
+define second as integer by set first
+change first to 2
+from Stdout call PrintLine with "${second}"
+
+comment
+    lists, maps and structs are shared, so pet.Age is 4 too
+define samePet as Pet by set pet
+change samePet.Age to 4
+from Stdout call PrintLine with "${pet.Age}"

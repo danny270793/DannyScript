@@ -1,0 +1,14 @@
+from system/io import Stdout
+
+define name as string by set "Ana"
+define quote as string by set 'she said "hi"'
+
+comment
+    $name and ${expression} both put a value into a string
+from Stdout call PrintLine with "hello $name"
+from Stdout call PrintLine with "length ${name} and ${quote}"
+
+comment
+    \" writes a quote inside a double quoted string, \n starts a new line
+from Stdout call PrintLine with "she said \"bye\""
+from Stdout call PrintLine with "first line\nsecond line"

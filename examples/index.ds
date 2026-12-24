@@ -1,0 +1,11 @@
+from system/io import Stdout
+from system/filesystem import Directory
+
+define name as string by set "Danny Script"
+
+from Stdout call PrintLine with "Hello world from $name!"
+
+from Stdout call PrintLine with "The files on current directory are"
+for each file in from Directory call GetFilesAndFolders with "." or panic with error
+    from Stdout call PrintLine with file.Name
+    

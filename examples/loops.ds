@@ -1,0 +1,27 @@
+from system/io import Stdout
+
+comment
+    loop while checks the condition before every round
+define count as mutable integer by set 0
+loop while count is less than 3
+    change count to count + 1
+    from Stdout call PrintLine with "round ${count}"
+
+comment
+    restart loop jumps back to the top of the loop
+    exit loop leaves the loop
+define tries as mutable integer by set 0
+loop forever
+    change tries to tries + 1
+    if tries equals 2
+        restart loop
+    if tries is greater than 4
+        exit loop
+    from Stdout call PrintLine with "try ${tries}"
+
+comment
+    for each runs once per value, and 1 to 3 includes 3
+for each i in 1 to 3
+    from Stdout call PrintLine with "i is ${i}"
+
+from Stdout call PrintLine with "done"
