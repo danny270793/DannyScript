@@ -1,0 +1,14 @@
+from system/io import Stdout
+from account import Account
+
+define savings as Account with Owner "Ana"
+from savings call Deposit with 10
+
+define total as integer by
+    from savings call Total
+from Stdout call PrintLine with "${savings.Owner} has ${total}"
+
+comment
+    these are compile errors, because the names are private to Account:
+    from Stdout call PrintLine with "${savings.balance}"
+    from savings call record
