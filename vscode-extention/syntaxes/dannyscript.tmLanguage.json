@@ -1,0 +1,186 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "DannyScript",
+  "scopeName": "source.dannyscript",
+  "patterns": [
+    {
+      "include": "#commentBlock"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#string_single"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#constant"
+    },
+    {
+      "include": "#definition"
+    },
+    {
+      "include": "#keyword"
+    },
+    {
+      "include": "#type"
+    },
+    {
+      "include": "#property"
+    },
+    {
+      "include": "#operator"
+    },
+    {
+      "include": "#name"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "comment": "A line that starts with the word comment and has text after it. The comment is just that line.",
+      "match": "^\\s*comment\\b.+$",
+      "name": "comment.line.dannyscript"
+    },
+    "string": {
+      "name": "string.quoted.double.dannyscript",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "include": "#escape"
+        },
+        {
+          "include": "#interpolation"
+        },
+        {
+          "include": "#dollarName"
+        }
+      ]
+    },
+    "string_single": {
+      "name": "string.quoted.single.dannyscript",
+      "begin": "'",
+      "end": "'",
+      "patterns": [
+        {
+          "include": "#escape"
+        },
+        {
+          "include": "#interpolation"
+        },
+        {
+          "include": "#dollarName"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\\\[\"'\\\\$nt]",
+      "name": "constant.character.escape.dannyscript"
+    },
+    "interpolation": {
+      "begin": "\\$\\{",
+      "end": "\\}",
+      "name": "meta.interpolation.dannyscript",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.interpolation.dannyscript"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.interpolation.dannyscript"
+        }
+      },
+      "patterns": [
+        {
+          "include": "$self"
+        }
+      ]
+    },
+    "dollarName": {
+      "match": "\\$[A-Za-z_][A-Za-z0-9_]*",
+      "name": "variable.other.interpolated.dannyscript"
+    },
+    "number": {
+      "patterns": [
+        {
+          "match": "\\b[0-9]+\\.[0-9]+\\b",
+          "name": "constant.numeric.decimal.dannyscript"
+        },
+        {
+          "match": "\\b[0-9]+\\b",
+          "name": "constant.numeric.integer.dannyscript"
+        }
+      ]
+    },
+    "constant": {
+      "match": "\\b(True|False)\\b",
+      "name": "constant.language.boolean.dannyscript"
+    },
+    "definition": {
+      "comment": "The name right after define is a function, struct, enum or variable.",
+      "match": "(?<=\\bdefine\\s)[A-Za-z_][A-Za-z0-9_]*",
+      "name": "entity.name.function.dannyscript"
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "match": "\\b(if|else|loop|while|forever|for|each|in|restart|exit|match|when|otherwise|do)\\b",
+          "name": "keyword.control.dannyscript"
+        },
+        {
+          "match": "\\b(define|as|which|receives|returns|has|one|of|by|set|mutable)\\b",
+          "name": "keyword.declaration.dannyscript"
+        },
+        {
+          "match": "\\b(call|from|with|add|to|change|at|import|function|panic|self)\\b",
+          "name": "keyword.other.dannyscript"
+        },
+        {
+          "match": "\\b(and|or|not)\\b",
+          "name": "keyword.operator.logical.dannyscript"
+        },
+        {
+          "match": "\\b(is|less|greater|than|equals)\\b",
+          "name": "keyword.operator.comparison.dannyscript"
+        }
+      ]
+    },
+    "type": {
+      "match": "\\b(integer|decimal|string|boolean|list|Map|Error)\\b",
+      "name": "support.type.dannyscript"
+    },
+    "property": {
+      "comment": "A name after a dot is a field, a method, or an enum case.",
+      "match": "(?<=\\.)[A-Za-z_][A-Za-z0-9_]*",
+      "name": "variable.other.property.dannyscript"
+    },
+    "operator": {
+      "match": "[-+*/()]|\\.",
+      "name": "keyword.operator.dannyscript"
+    },
+    "name": {
+      "patterns": [
+        {
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b",
+          "name": "entity.name.type.dannyscript"
+        },
+        {
+          "match": "\\b[a-z_][A-Za-z0-9_]*\\b",
+          "name": "variable.other.dannyscript"
+        }
+      ]
+    },
+    "commentBlock": {
+      "comment": "The word comment alone on a line. Every line below it that is indented deeper, or blank, is part of the comment. \\1 is the indentation of the comment line.",
+      "name": "comment.block.dannyscript",
+      "begin": "^(\\s*)comment\\s*$",
+      "end": "^(?!\\1\\s+\\S|\\s*$)"
+    }
+  }
+}
